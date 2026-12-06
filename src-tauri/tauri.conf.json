@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ZAPHUB",
+  "version": "1.0.0",
+  "identifier": "com.zapstral.zaphub",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "deb", "rpm", "appimage", "dmg", "app"],
+    "publisher": "ZAPSTRAL",
+    "copyright": "© ZAPSTRAL",
+    "category": "Business",
+    "shortDescription": "ZAPHUB — tu negocio en un solo lugar",
+    "longDescription": "ZAPHUB para escritorio: ventas, catálogo, CRM y avisos de pedidos de tu negocio, en su propia ventana.",
+    "homepage": "https://hub.zapstral.com",
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Spanish"],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico"
+      }
+    },
+    "linux": {
+      "deb": { "depends": [] }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA3MDkyQkI4QUFCOUVERDYKUldUVzdibXF1Q3NKQi9LTENIMjV2OWdJdEk0QVJVSnNvWi84OEdKVUkzYVZjZ29oR3hyT2JsdjgK",
+      "endpoints": [
+        "https://hub.zapstral.com/api/escritorio/actualizacion?plataforma={{target}}-{{arch}}&version={{current_version}}"
+      ],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

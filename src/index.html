@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZAPHUB</title>
+<style>
+  /* Colores neutros de ZAPSTRAL (tokens.css, grises neutros del 5/12/2026). */
+  :root { color-scheme: light dark; --fondo:#efeff1; --texto:#111113; --suave:#6b6b72; --borde:#8a8a93; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fondo:#0b0b0b; --texto:#ededed; --suave:#a1a1a1; --borde:#747474; }
+  }
+  html, body { height:100%; margin:0; }
+  body {
+    display:grid; place-items:center; background:var(--fondo); color:var(--texto);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .caja { display:flex; flex-direction:column; align-items:center; gap:16px; text-align:center; padding:24px; max-width:360px; }
+  img { width:72px; height:72px; border-radius:16px; }
+  h1 { font-size:17px; margin:0; font-weight:600; }
+  p { margin:0; color:var(--suave); }
+  .punto { width:8px; height:8px; border-radius:50%; background:var(--suave); animation:latido 1.2s ease-in-out infinite; }
+  @keyframes latido { 50% { opacity:.25; } }
+  @media (prefers-reduced-motion: reduce) { .punto { animation:none; } }
+  button {
+    font: inherit; color:inherit; height:36px; padding:0 16px; border-radius:10px; cursor:pointer;
+    background: color-mix(in srgb, var(--texto) 8%, transparent); border:1px solid var(--borde);
+    transition: transform 420ms cubic-bezier(.16,1,.3,1), background 420ms cubic-bezier(.16,1,.3,1);
+  }
+  button:hover { background: color-mix(in srgb, var(--texto) 12%, transparent); }
+  button:active { transform: translateY(1px); transition-duration:80ms; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+  <main class="caja">
+    <img src="icono.png" alt="">
+    <div id="cargando" class="caja" style="padding:0">
+      <h1>Abriendo ZAPHUB…</h1>
+      <div class="punto" aria-hidden="true"></div>
+    </div>
+    <div id="sin-red" class="caja" style="padding:0" hidden>
+      <h1>Sin conexión a internet</h1>
+      <p>ZAPHUB necesita internet para mostrar tu negocio. Volvemos a intentar solos cada 5 segundos.</p>
+      <button id="reintentar" type="button">Reintentar ahora</button>
+    </div>
+  </main>
+<script>
+  const DESTINO = "https://hub.zapstral.com/dashboard";
+  let reintento;
+
+  async function hayConexion() {
+    try {
+      await fetch("https://hub.zapstral.com/favicon.ico", { mode: "no-cors", cache: "no-store" });
+      return true;
+    } catch { return false; }
+  }
+
+  async function intentar() {
+    clearTimeout(reintento);
+    if (await hayConexion()) {
+      location.replace(DESTINO);
+      return;
+    }
+    document.getElementById("cargando").hidden = true;
+    document.getElementById("sin-red").hidden = false;
+    reintento = setTimeout(intentar, 5000);
+  }
+
+  document.getElementById("reintentar").addEventListener("click", intentar);
+  window.addEventListener("online", intentar);
+  intentar();
+</script>
+</body>
+</html>

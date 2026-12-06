@@ -1,0 +1,15 @@
+{
+  "name": "zaphub-escritorio",
+  "private": true,
+  "version": "1.0.0",
+  "description": "ZAPHUB para Windows, Linux y Mac (Tauri 2)",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "iconos": "tauri icon icono-fuente.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}
