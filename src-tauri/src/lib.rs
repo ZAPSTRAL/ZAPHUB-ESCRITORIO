@@ -9,7 +9,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::window::WindowBuilder;
+use tauri::{
+    AppHandle, LogicalPosition, LogicalSize, Manager, WebviewBuilder, WebviewUrl, Window,
+    WindowEvent,
+};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
@@ -17,6 +21,10 @@ use tauri_plugin_updater::UpdaterExt;
 use url::Url;
 
 const VENTANA: &str = "principal";
+const BARRA: &str = "barra";
+const CONTENIDO: &str = "contenido";
+const ALTO_BARRA: f64 = 36.0;
+const INICIO: &str = "https://hub.zapstral.com/dashboard";
 const ARG_MINIMIZADO: &str = "--minimizado";
 
 /// Hosts que se abren DENTRO de la app. Todo lo demás (WhatsApp, la web
@@ -46,7 +54,7 @@ fn abrir_afuera(app: &AppHandle, url: &Url) {
 }
 
 fn mostrar_ventana(app: &AppHandle) {
-    if let Some(v) = app.get_webview_window(VENTANA) {
+    if let Some(v) = app.get_window(VENTANA) {
         let _ = v.unminimize();
         let _ = v.show();
         let _ = v.set_focus();
@@ -55,43 +63,100 @@ fn mostrar_ventana(app: &AppHandle) {
 
 static AVISO_BANDEJA: AtomicBool = AtomicBool::new(false);
 
+/// Ubica la barra arriba y ZAPHUB debajo, ocupando todo el ancho.
+fn acomodar_capas(ventana: &Window) {
+    let Ok(tamano) = ventana.inner_size() else { return };
+    let escala = ventana.scale_factor().unwrap_or(1.0);
+    let tamano: LogicalSize<f64> = tamano.to_logical(escala);
+    if let Some(barra) = ventana.get_webview(BARRA) {
+        let _ = barra.set_position(LogicalPosition::new(0.0, 0.0));
+        let _ = barra.set_size(LogicalSize::new(tamano.width, ALTO_BARRA));
+        // Windows marca «maximizada» un instante después del cambio de tamaño.
+        let ventana = ventana.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            let maximizada = ventana.is_maximized().unwrap_or(false);
+            let _ = barra.eval(format!("window.marcarMaximizada?.({maximizada})"));
+        });
+    }
+    if let Some(contenido) = ventana.get_webview(CONTENIDO) {
+        let _ = contenido.set_position(LogicalPosition::new(0.0, ALTO_BARRA));
+        let _ = contenido.set_size(LogicalSize::new(
+            tamano.width,
+            (tamano.height - ALTO_BARRA).max(0.0),
+        ));
+    }
+}
+
+/// Lo que piden los botones ← → ⟳ ⌂ de la barra.
+#[tauri::command]
+fn navegar(app: AppHandle, accion: String) {
+    let Some(contenido) = app.get_webview(CONTENIDO) else { return };
+    let _ = match accion.as_str() {
+        "atras" => contenido.eval("history.back()"),
+        "adelante" => contenido.eval("history.forward()"),
+        "recargar" => contenido.eval("location.reload()"),
+        "inicio" => contenido.navigate(Url::parse(INICIO).expect("URL de inicio")),
+        _ => Ok(()),
+    };
+}
+
 fn crear_ventana(app: &AppHandle, visible: bool) -> tauri::Result<()> {
     let app_nav = app.clone();
     let app_nueva = app.clone();
-    let ventana = WebviewWindowBuilder::new(app, VENTANA, WebviewUrl::App("index.html".into()))
+    // Sin el marco de Windows: la barra de arriba es nuestra (barra.html).
+    let ventana = WindowBuilder::new(app, VENTANA)
         .title("ZAPHUB")
         .inner_size(1280.0, 800.0)
         .min_inner_size(400.0, 560.0)
         .center()
+        .decorations(false)
+        .shadow(true)
         .visible(visible)
-        .on_navigation(move |url| {
-            if se_abre_adentro(url) {
-                true
-            } else {
-                abrir_afuera(&app_nav, url);
-                false
-            }
-        })
-        .on_new_window(move |url, _| {
-            // target="_blank" o window.open: lo de ZAPHUB se queda en la
-            // misma ventana; lo externo va al navegador.
-            if se_abre_adentro(&url) {
-                if let Some(v) = app_nueva.get_webview_window(VENTANA) {
-                    let _ = v.navigate(url);
-                }
-            } else {
-                abrir_afuera(&app_nueva, &url);
-            }
-            NewWindowResponse::Deny
-        })
         .build()?;
+
+    let tamano: LogicalSize<f64> = ventana.inner_size()?.to_logical(ventana.scale_factor()?);
+    ventana.add_child(
+        WebviewBuilder::new(BARRA, WebviewUrl::App("barra.html".into())),
+        LogicalPosition::new(0.0, 0.0),
+        LogicalSize::new(tamano.width, ALTO_BARRA),
+    )?;
+    ventana.add_child(
+        WebviewBuilder::new(CONTENIDO, WebviewUrl::App("index.html".into()))
+            .on_navigation(move |url| {
+                if se_abre_adentro(url) {
+                    true
+                } else {
+                    abrir_afuera(&app_nav, url);
+                    false
+                }
+            })
+            .on_new_window(move |url, _| {
+                // target="_blank" o window.open: lo de ZAPHUB se queda en la
+                // misma ventana; lo externo va al navegador.
+                if se_abre_adentro(&url) {
+                    if let Some(v) = app_nueva.get_webview(CONTENIDO) {
+                        let _ = v.navigate(url);
+                    }
+                } else {
+                    abrir_afuera(&app_nueva, &url);
+                }
+                NewWindowResponse::Deny
+            }),
+        LogicalPosition::new(0.0, ALTO_BARRA),
+        LogicalSize::new(tamano.width, (tamano.height - ALTO_BARRA).max(0.0)),
+    )?;
 
     // Cerrar la ventana la esconde en la bandeja: los avisos siguen llegando.
     let app_cierre = app.clone();
+    let ventana_eventos = ventana.clone();
     ventana.on_window_event(move |evento| {
+        if let WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } = evento {
+            acomodar_capas(&ventana_eventos);
+        }
         if let WindowEvent::CloseRequested { api, .. } = evento {
             api.prevent_close();
-            if let Some(v) = app_cierre.get_webview_window(VENTANA) {
+            if let Some(v) = app_cierre.get_window(VENTANA) {
                 let _ = v.hide();
             }
             if !AVISO_BANDEJA.swap(true, Ordering::Relaxed) {
@@ -243,6 +308,7 @@ pub fn run() {
             MacosLauncher::LaunchAgent,
             Some(vec![ARG_MINIMIZADO]),
         ))
+        .invoke_handler(tauri::generate_handler![navegar])
         .setup(|app| {
             let handle = app.handle().clone();
             primera_vez(&handle);

@@ -1,6 +1,6 @@
 [package]
 name = "zaphub"
-version = "1.0.0"
+version = "1.1.0"
 description = "ZAPHUB para escritorio"
 authors = ["ZAPSTRAL"]
 edition = "2021"
@@ -13,7 +13,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri = { version = "2", features = ["tray-icon", "image-png", "unstable"] }
 tauri-plugin-opener = "2"
 tauri-plugin-window-state = "2"
 tauri-plugin-notification = "2"

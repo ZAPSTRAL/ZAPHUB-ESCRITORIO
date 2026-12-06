@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Barra de ZAPHUB</title>
+<style>
+  /* Marco de ZAPHUB (globals.css: --marco-claro / --marco-oscuro). El tema lo decide el dispositivo. */
+  :root {
+    color-scheme: light dark;
+    --marco:#ffffff; --texto:#151517; --suave:#5f5f66; --borde:#d4d4d8;
+    --toque: color-mix(in srgb, #151517 6%, transparent);
+    --toque-fuerte: color-mix(in srgb, #151517 10%, transparent);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --marco:#1e1e1e; --texto:#ededed; --suave:#a1a1a1; --borde:#323232;
+      --toque: color-mix(in srgb, #ededed 7%, transparent);
+      --toque-fuerte: color-mix(in srgb, #ededed 12%, transparent);
+    }
+  }
+  html, body { margin:0; height:100%; overflow:hidden; background:var(--marco); color:var(--texto);
+    font: 12.5px/1 system-ui, -apple-system, "Segoe UI", sans-serif; user-select:none; -webkit-user-select:none; }
+  .barra { display:flex; align-items:center; height:100%; border-bottom:1px solid var(--borde); box-sizing:border-box; }
+  .marca { display:flex; align-items:center; gap:8px; padding:0 10px 0 12px; pointer-events:none; }
+  .marca img { width:16px; height:16px; border-radius:4px; }
+  .marca span { font-weight:600; letter-spacing:.02em; }
+  .nav { display:flex; gap:2px; }
+  .espacio { flex:1; height:100%; }
+  button { all:unset; display:grid; place-items:center; cursor:default; color:var(--suave);
+    transition: background 420ms cubic-bezier(.16,1,.3,1), color 420ms cubic-bezier(.16,1,.3,1); }
+  button:hover { transition-duration:80ms; color:var(--texto); }
+  button:focus-visible { outline:2px solid var(--suave); outline-offset:-2px; }
+  .nav button { width:28px; height:26px; border-radius:10px; }
+  .nav button:hover { background:var(--toque); }
+  .nav button:active { background:var(--toque-fuerte); }
+  .ventana { display:flex; height:100%; }
+  .ventana button { width:46px; height:100%; }
+  .ventana button:hover { background:var(--toque); }
+  .ventana button:active { background:var(--toque-fuerte); }
+  /* Cerrar en rojo al pasar: la convención de Windows. */
+  .ventana #cerrar:hover { background:#c42b1c; color:#fff; }
+  .ventana #cerrar:active { background:#b22a1c; color:#fff; }
+  svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  .ventana svg { width:10px; height:10px; stroke-width:1; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+  <div class="barra">
+    <div class="marca" data-tauri-drag-region>
+      <img src="icono.png" alt="">
+      <span>ZAPHUB</span>
+    </div>
+    <nav class="nav" aria-label="Navegación">
+      <button id="atras" title="Atrás (Alt+←)" aria-label="Atrás"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button>
+      <button id="adelante" title="Adelante (Alt+→)" aria-label="Adelante"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button>
+      <button id="recargar" title="Recargar (F5)" aria-label="Recargar"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.5v3h-3"/></svg></button>
+      <button id="inicio" title="Ir al inicio" aria-label="Ir al inicio"><svg viewBox="0 0 16 16"><path d="M2.5 7.5 8 3l5.5 4.5"/><path d="M4 6.5V13h8V6.5"/></svg></button>
+    </nav>
+    <div class="espacio" data-tauri-drag-region></div>
+    <div class="ventana">
+      <button id="minimizar" title="Minimizar" aria-label="Minimizar"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
+      <button id="maximizar" title="Maximizar" aria-label="Maximizar">
+        <svg id="icono-max" viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg>
+        <svg id="icono-restaurar" viewBox="0 0 10 10" hidden><rect x=".5" y="2.5" width="7" height="7"/><path d="M2.5 2.5V.5h7v7h-2"/></svg>
+      </button>
+      <button id="cerrar" title="Cerrar (sigue en la bandeja)" aria-label="Cerrar"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0 0 10"/></svg></button>
+    </div>
+  </div>
+<script>
+  const { invoke } = window.__TAURI__.core;
+  const ventana = window.__TAURI__.window.getCurrentWindow();
+
+  for (const accion of ["atras", "adelante", "recargar", "inicio"]) {
+    document.getElementById(accion).addEventListener("click", () => invoke("navegar", { accion }));
+  }
+  document.getElementById("minimizar").addEventListener("click", () => ventana.minimize());
+  document.getElementById("maximizar").addEventListener("click", () => ventana.toggleMaximize());
+  document.getElementById("cerrar").addEventListener("click", () => ventana.close());
+
+  // Rust la llama cada vez que la ventana cambia de tamaño.
+  window.marcarMaximizada = (max) => {
+    // En SVG `.hidden` no existe: hay que tocar el atributo.
+    document.getElementById("icono-max").toggleAttribute("hidden", max);
+    document.getElementById("icono-restaurar").toggleAttribute("hidden", !max);
+    document.getElementById("maximizar").title = max ? "Restaurar" : "Maximizar";
+  };
+  ventana.isMaximized().then(window.marcarMaximizada).catch(() => {});
+</script>
+</body>
+</html>
