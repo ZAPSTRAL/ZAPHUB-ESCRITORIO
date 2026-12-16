@@ -58,7 +58,10 @@
 
   async function intentar() {
     clearTimeout(reintento);
-    if (await hayConexion()) {
+    // Con red según el sistema, directo al panel (2026-12-16): antes se esperaba primero un pedido a favicon.ico,
+    // que le sumaba ~0,5 s a CADA arranque (medido). La consulta queda solo para confirmar cuando el sistema
+    // dice que no hay red.
+    if (navigator.onLine || (await hayConexion())) {
       location.replace(DESTINO);
       return;
     }

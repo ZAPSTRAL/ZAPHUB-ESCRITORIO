@@ -1,6 +1,6 @@
 [package]
 name = "zaphub"
-version = "1.1.0"
+version = "1.1.1"
 description = "ZAPHUB para escritorio"
 authors = ["ZAPSTRAL"]
 edition = "2021"
